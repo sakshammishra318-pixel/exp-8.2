@@ -1,0 +1,65 @@
+const express = require('express');
+const bodyParser = require('body-parser');
+const jwt = require('jsonwebtoken');
+
+const app = express();
+const PORT = 3000;
+const SECRET_KEY = 'your_secret_key';
+
+app.use(bodyParser.json());
+
+// Hardcoded user
+const sampleUser = {
+  id: 1,
+  username: 'testuser',
+  password: 'password123'
+};
+
+// Login endpoint
+app.post('/login', (req, res) => {
+  const { username, password } = req.body;
+  if (username === sampleUser.username && password === sampleUser.password) {
+    const token = jwt.sign(
+      { id: sampleUser.id, username: sampleUser.username },
+      SECRET_KEY,
+      { expiresIn: '1h' }
+    );
+    res.json({ token });
+  } else {
+    res.status(401).json({ message: 'Invalid credentials' });
+  }
+});
+
+// JWT Auth middleware
+function authenticateToken(req, res, next) {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader) {
+    return res.status(401).json({ message: 'Token missing' });
+  }
+  const token = authHeader.split(' ')[1];
+  jwt.verify(token, SECRET_KEY, (err, decoded) => {
+    if (err) {
+      return res.status(403).json({ message: 'Invalid or expired token' });
+    }
+    req.user = decoded;
+    next();
+  });
+}
+
+// Protected route
+app.get('/protected', authenticateToken, (req, res) => {
+  res.json({
+    message: 'You have accessed a protected route!',
+    user: {
+      id: req.user.id,
+      username: req.user.username,
+      iat: req.user.iat,
+      exp: req.user.exp,
+    },
+  });
+});
+
+// Start server
+app.listen(PORT, () => {
+  console.log(`Server running at http://localhost:${PORT}`);
+});
